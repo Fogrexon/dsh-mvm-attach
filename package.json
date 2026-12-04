@@ -1,0 +1,61 @@
+{
+  "name": "dsh-mvm-attach",
+  "version": "0.1.0",
+  "description": "Attach DS Bot Bots to mvm containers: a Bot's native file, bash, search and terminal tools then work inside its container instead of the dsh host.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "cordis",
+    "plugin",
+    "ds-bot",
+    "mvm",
+    "container"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fogrexon/dsh-mvm-attach.git"
+  },
+  "homepage": "https://github.com/Fogrexon/dsh-mvm-attach#readme",
+  "bugs": {
+    "url": "https://github.com/Fogrexon/dsh-mvm-attach/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./fs": "./lib/fs.js",
+    "./subprocess": "./lib/subprocess.js",
+    "./shell": "./lib/shell.js",
+    "./working-directory": "./lib/working-directory.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/*.js",
+    "bin/mvm-bridge.py",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "peerDependencies": {
+    "ds-bot": "*"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

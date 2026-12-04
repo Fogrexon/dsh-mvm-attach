@@ -1,0 +1,44 @@
+# dsh-mvm-attach — swaps four host-plane seams for mvm-aware subclasses.
+#
+# Each replacement extends the implementation it replaces and calls straight
+# through to it unless the calling Bot is attached to an mvm container, so a
+# Bot without an attachment (and everything outside a Bot turn) behaves exactly
+# as before. Rows are disabled rather than renamed: a patch cannot rename a row.
+#
+#   fs-sandbox        -> MvmFileSystem       extends SandboxedFileSystem
+#   subprocess        -> MvmSubprocessRuntime extends LocalSubprocessRuntime
+#   bash-sandbox      -> MvmBashExecutor     extends SandboxBashExecutor
+#   working-directory -> MvmWorkingDirectory extends WorkingDirectoryService
+
+- id: fs-sandbox
+  disabled: true
+
+- id: subprocess
+  disabled: true
+
+- id: bash-sandbox
+  disabled: true
+
+- id: working-directory
+  disabled: true
+
+- insert:
+    - id: mvm-attach-fs
+      name: dsh-mvm-attach/fs
+
+    - id: mvm-attach-subprocess
+      name: dsh-mvm-attach/subprocess
+
+    # Same config as dsh-base's bash-sandbox row.
+    - id: mvm-attach-shell
+      name: dsh-mvm-attach/shell
+      disabled: !!js process.platform === 'win32'
+      config:
+        timeoutMs: 60000
+
+    - id: mvm-attach-working-directory
+      name: dsh-mvm-attach/working-directory
+
+    # Attachment registry + the Bot tools (container_attach / _detach / _status).
+    - id: mvm-attach
+      name: dsh-mvm-attach

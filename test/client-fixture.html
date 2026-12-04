@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body{font:14px system-ui;margin:0;display:flex;gap:24px;padding:16px;background:#fff}
+.side{width:260px;border-right:1px solid #ddd}
+.bt-row{display:flex;width:100%;border:0;background:none;padding:8px;text-align:left}
+.bt-row[aria-current=page]{background:#eef}
+.bt-row-name{display:flex;align-items:center}
+.narrow{display:flex;flex-direction:column;gap:14px;width:60px}
+.bt-tile{width:44px;height:44px;border-radius:50%;border:0;background:#c7d2fe}
+.bt-head{padding:8px}.bt-pill{display:inline-flex;align-items:center;padding:4px 12px;border-radius:16px;background:#f1f5f9}
+</style>
+<script>
+window.fetch = async () => ({ ok: true, json: async () => ({ attachments: [
+  { botId: 'b-test', instance: 'dsh-attach-test', cwd: '/root' },
+  { botId: 'b-conn', instance: 'dsh-attach-test', cwd: '/root' } ] }) });
+window.__ModuleLoader__ = { load: (m) => { window.__mod = m; } };
+</script>
+<script src="../client.js"></script>
+</head><body>
+<div class="side bt-side">
+  <button class="bt-row" data-bot-id="b-main"><span class="bt-row-body"><span class="bt-row-name"><span class="bt-row-title">諸葛孔明</span></span></span></button>
+  <button class="bt-row" data-bot-id="b-test" aria-current="page"><span class="bt-row-body"><span class="bt-row-name"><span class="bt-row-title">テストbot</span></span></span></button>
+  <button class="bt-row" data-bot-id="b-conn"><span class="bt-row-body"><span class="bt-row-name"><span class="bt-row-title">接続試験</span></span></span></button>
+  <button class="bt-row" data-bot-id="b-nemu"><span class="bt-row-body"><span class="bt-row-name"><span class="bt-row-title">ねむ</span></span></span></button>
+</div>
+<div class="narrow">
+  <button class="bt-tile" data-bot-id="b-main"></button>
+  <button class="bt-tile" data-bot-id="b-test"></button>
+  <button class="bt-tile" data-bot-id="b-nemu"></button>
+</div>
+<div><div class="bt-head"><span class="bt-pill">テストbot</span></div>
+<div class="bt-dialog"><div class="bt-head"><span class="bt-pill">A ⇄ B</span></div></div></div>
+<script>
+window.__mod.factory().apply({});
+// a React re-render replacing a row must be re-labelled
+setTimeout(() => { const r = document.querySelector('[data-bot-id="b-conn"] .bt-row-title'); r.replaceWith(Object.assign(document.createElement('span'), { className: 'bt-row-title', textContent: '接続試験' })); }, 300);
+setTimeout(() => { document.title = JSON.stringify([...document.querySelectorAll('[data-mvm-attach]')].map(n => (n.textContent || n.getAttribute('data-bot-id')) + '=' + n.getAttribute('data-mvm-attach'))); }, 800);
+</script>
+</body></html>
