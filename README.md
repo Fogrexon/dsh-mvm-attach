@@ -31,9 +31,28 @@ dsh's patch layer cannot rename a row, so the stock rows are disabled and these 
 | `container_status` | any Bot | its own attachment, every attachment, and the containers mvm lets dsh reach |
 | `container_attach(bot, instance, cwd?, user?)` | Main Bots | attach a Bot to a container |
 | `container_detach(bot)` | Main Bots | detach it again |
+| `mvm_fetch(path, maxBytes?)` | attached Bots | copy a container path to the host work tree and return the host path |
 
 `container_status` also lists the containers this dsh may exec into: mvm's token must allow it
 (its own children, or a `targets` / `exec_targets` entry).
+
+## Handing files to the user
+
+Paths inside a container do not exist for the user, so an attached Bot must copy what it wants to
+show to the host first:
+
+- `mvm_fetch` copies one container path (a file, or a directory as a whole) to
+  `~/work/pod-exports/<bot>/<UTC stamp>/<name>` and returns that host path.
+- The copy runs `tar` in the container through the same bridge and unpacks on the host; nothing is
+  buffered whole in memory.
+- `maxBytes` caps the copy (default 256 MiB, `MVM_EXPORT_MAX_BYTES` changes the default). A path
+  over the limit is refused before anything is copied; a directory that grows past it mid-copy
+  aborts and leaves nothing behind.
+- While a Bot is attached, the results of `bash`, `read`, `write`, `edit`, `grep`, `glob` and
+  `working_directory` carry a short note saying so and pointing at `mvm_fetch` and assetd.
+
+For images the team convention is to put the file into assetd and link
+`https://dsh.fogrex.work/asset/f/<key>` instead of a host path.
 
 ## Requirements
 
@@ -80,15 +99,17 @@ lib/subprocess.js     ctx.subprocess + the bridge launcher
 lib/shell.js          ctx.shell for attached Bots
 lib/working-directory.js  per-Bot container cwd
 lib/state.js          attachment table + "which Bot is calling"
+lib/export.js         mvm_fetch: container path -> host work tree (tar through the bridge)
 lib/mvm.js            mvm API client on the guest socket
 bin/mvm-bridge.py     stdio/signal/tty relay to mvm's /spawn stream
-test/                 node:test suite and the client fixture
+test/                 node:test suites (container tests are opt-in) and the client fixture
 ```
 
 ## Tests
 
 ```sh
-npm test          # node --test "test/*.test.mjs"
+npm test                                          # unit tests only
+MVM_ATTACH_TEST_INSTANCE=<scratch container> npm test   # + live container tests
 ```
 
 ## Notes and limits

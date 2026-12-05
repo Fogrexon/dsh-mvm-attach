@@ -23,9 +23,10 @@
  */
 import { api, fsOp } from './lib/mvm.js';
 import {
-  attachmentOfBot, botOfSession, listAttachments, log, removeAttachment, setAttachment,
-  state, STORE_PATH,
+  attachmentOfBot, botOfSession, currentAttachment, listAttachments, log, removeAttachment,
+  setAttachment, state, STORE_PATH,
 } from './lib/state.js';
+import { DEFAULT_MAX_BYTES, EXPORT_ROOT, exportPath, formatBytes } from './lib/export.js';
 import { forgetRemoteCwd } from './lib/working-directory.js';
 
 export const name = 'dsh-mvm-attach';
@@ -150,6 +151,49 @@ async function status(rt, _args, exec) {
   return lines.join('\n');
 }
 
+/** Tools whose results talk about container paths the user cannot open. */
+const NOTE_TOOLS = new Set(['bash', 'read', 'write', 'edit', 'glob', 'grep', 'working_directory']);
+
+export const EXPORT_NOTE = '注記: この結果に含まれるパスは mvm コンテナ内のもので、ユーザーには見えません。'
+  + 'ファイルを渡すときは mvm_fetch でホスト側（~/work/pod-exports/）へ移し、返ったホストパスを伝えるか、'
+  + 'assetd に PUT して https://dsh.fogrex.work/asset/f/<key> を貼ってください。';
+
+/**
+ * Append the export note to a successful file/shell result. Returns the decision
+ * unchanged for other tools, failed results, or decisions that replace the value
+ * (a decision may not carry both value and content).
+ */
+export function noteDecision(exec, result, decision) {
+  if (!NOTE_TOOLS.has(exec?.name)) return decision;
+  if (decision?.kind !== 'accept' || decision.value !== undefined) return decision;
+  const content = Array.isArray(decision.content) ? decision.content
+    : Array.isArray(result?.content) ? result.content : undefined;
+  if (content === undefined) return decision;
+  return { ...decision, content: [...content, { type: 'text', text: EXPORT_NOTE }] };
+}
+
+async function fetchToHost(rt, args, exec) {
+  const attachment = currentAttachment();
+  if (attachment === undefined) {
+    return 'mvm_fetch only works while you are attached to an mvm container; see container_status.';
+  }
+  const path = typeof args?.path === 'string' ? args.path.trim() : '';
+  if (!path.startsWith('/')) return 'Give an absolute path inside the container, for example /home/user/report.png.';
+  const asked = Number(args?.maxBytes);
+  const maxBytes = Number.isFinite(asked) && asked > 0 ? Math.floor(asked) : DEFAULT_MAX_BYTES;
+  try {
+    const out = await exportPath(attachment, { path, maxBytes });
+    return [
+      `Exported ${out.source} from ${out.instance} to the dsh host.`,
+      `Host path: ${out.hostPath}`,
+      `${out.kind === 'directory' ? `directory (${out.files} entries)` : 'file'}, ${formatBytes(out.bytes)}.`,
+      `The user opens that host path (exports land under ${EXPORT_ROOT}).`,
+    ].join('\n');
+  } catch (error) {
+    return `mvm_fetch failed: ${error.message}`;
+  }
+}
+
 function tool(nameOf, description, parameters, run, rt) {
   return {
     name: nameOf,
@@ -180,6 +224,16 @@ function mount(host) {
     tool('container_detach',
       'Main Bot only. Detach a Bot from its mvm container; its tools act on the dsh host again.',
       { bot: { type: 'string', required: true, description: 'Exact Bot name' } }, detach, rt),
+    tool('mvm_fetch',
+      'Copy a path out of your mvm container into the dsh host work tree and return the host path. '
+        + 'Paths inside the container do not exist for the user, so call this before handing a file over.',
+      {
+        path: { type: 'string', required: true, description: 'Absolute path inside your container (a file or a directory).' },
+        maxBytes: {
+          type: 'number', required: false,
+          description: `Ceiling for the copy in bytes; larger paths are refused. Defaults to ${DEFAULT_MAX_BYTES} (${formatBytes(DEFAULT_MAX_BYTES)}).`,
+        },
+      }, fetchToHost, rt),
   ];
   for (const definition of tools) {
     const dispose = host.registerTool(definition);
@@ -214,6 +268,13 @@ export function apply(ctx) {
   ctx.effect?.(() => () => {
     if (state.agents === ctx.agents) state.agents = undefined;
   }, 'mvm-attach: agents');
+  if (typeof ctx.on === 'function') {
+    ctx.effect?.(() => ctx.on('tools/post-execute', async (exec, result, next) => {
+      const decision = await next();
+      if (currentAttachment() === undefined) return decision;
+      return noteDecision(exec, result, decision);
+    }), 'mvm-attach: export note');
+  }
   if (typeof ctx?.dsBotPlugins?.registerPlugin !== 'function') {
     log('warn', '[mvm-attach] ds-bot is not loaded; container tools are not registered.');
     return;
@@ -223,7 +284,7 @@ export function apply(ctx) {
     name: 'mvm container attach',
     description: 'Attach Bots to mvm containers so their native tools work inside them.',
     category: 'tools',
-    toolPrefixes: ['container_'],
+    toolPrefixes: ['container_', 'mvm_'],
     mount,
   });
   ctx.effect?.(() => () => { try { unregister?.(); } catch { /* already gone */ } }, 'mvm-attach: registration');
@@ -231,4 +292,4 @@ export function apply(ctx) {
   process.stdout.write(`[mvm-attach] live: ${count} attachment(s) in ${STORE_PATH}\n`);
 }
 
-export { attach, detach, status, mount, attachmentsView };
+export { attach, detach, status, fetchToHost, mount, attachmentsView };

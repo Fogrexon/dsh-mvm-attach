@@ -1,6 +1,6 @@
 {
   "name": "dsh-mvm-attach",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Attach DS Bot Bots to mvm containers: a Bot's native file, bash, search and terminal tools then work inside its container instead of the dsh host.",
   "license": "MIT",
   "type": "module",
